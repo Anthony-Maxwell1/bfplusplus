@@ -13,101 +13,210 @@ parsed = [ # A list of items
 ]
 
 # Parser
+parsed = []
 curr_keyword = ""
+in_string = False
+
 for v in code:
+    if in_string:
+        curr_keyword += v
+        if v == '"':
+            # End of string
+            parsed.append(curr_keyword)
+            curr_keyword = ""
+            in_string = False
+        continue
+
+    if v == '"':
+        # Start of string
+        if curr_keyword.strip():
+            parsed.append(curr_keyword.strip())
+        curr_keyword = '"'
+        in_string = True
+        continue
+
     if v == " " or v == "\n":
-        parsed.append(curr_keyword.strip())
+        if curr_keyword.strip():
+            parsed.append(curr_keyword.strip())
         curr_keyword = ""
+
         if v == "\n":
             parsed.append("\n")
+        continue
+
     curr_keyword += v
+
+# Flush remaining token
+if curr_keyword.strip():
+    parsed.append(curr_keyword.strip())
 
 last_step = parsed
 parsed = []
 
-def clean(parsed: list):
-    cleaned = []
-    seen = set()
+def group(lst):
+    result = [[]]
+    infunc = False
+    func_buffer = []
 
-    for v in parsed:
-        # Keep structured nodes
-        if isinstance(v, dict):
-            cleaned.append(v)
-
-        # Keep only unique stray values (optional)
-        elif isinstance(v, str):
-            if v not in seen:
-                seen.add(v)
-                cleaned.append(v)
-
-    return cleaned
-
-
-def parse(code: list):
-    parsed = []
-    unknown = set()
-    upto = 0
-
-    for i, v in enumerate(code):
-        if i < upto:
+    for v in lst:
+        if infunc:
+            if v == "END":
+                # push completed function body as a grouped list
+                result[-1].append(func_buffer)
+                func_buffer = []
+                infunc = False
+            else:
+                func_buffer.append(v)
             continue
 
-        if v == "=":
-            end = code.index("\n", i) if "\n" in code[i+1:] else len(code)
+        if v == "DO":
+            infunc = True
+            result[-1].append("DO")
+            continue
 
-            node = {
-                "type": "assign",
-                "name": code[i-1],
-                "value": parse(code[i+1:end])
-            }
+        if v not in ["+", "-", "*", "/", "=", "\n"]:
+            result[-1].append(v)
+        else:
+            result.append(v)
+            result.append([])
 
-            parsed.append(node)
-            upto = end
+    result = [r for r in result if r != []]
 
-            # Remove resolved variable from unknowns
-            unknown.discard(i - 1)
+    # operator grouping (unchanged)
+    i = 1
+    while i < len(result) - 1:
+        if result[i] in ["+", "-", "*", "/"]:
+            grouped = [result[i - 1], result[i], result[i + 1]]
+            result[i - 1:i + 2] = [grouped]
+            i = max(i - 2, 1)
+        else:
+            i += 2
 
-        elif v in ["+", "-", "*", "/"]:
-            left = code[i - 1]
-            if i > 1 and code[i - 2] in ["+", "-", "*", "/"]:
-                left = parsed[-1]  # Use the last parsed node as left operand
-            right = code[i + 1]
-            if i + 2 < len(code) and code[i + 2] in ["+", "-", "*", "/"]:
-                right = parse(code[i + 1:code.index("\n", i + 1)])  # Parse the right side for nested operations
+    return result
 
-            node = {
-                "type": "operation",
-                "operator": v,
-                "left": left,
-                "right": right
-            }
-
-            parsed.append(node)
-            upto = i + 2  # skip right operand
-            if i + 2 < len(code) and code[i + 2] in ["+", "-", "*", "/"]:
-                upto = code.index("\n", i + 1)  # skip entire right side if it's an operation
-
-            # These are no longer unknown
-            unknown.discard(i - 1)
-            unknown.discard(i + 1)
-
-        elif v not in ["=", "+", "-", "*", "/", "\n"]:
-            unknown.add(i)
-            parsed.append(v)
-
-    # Final cleanup: remove strays that were never resolved
+def parse(lst):
     result = []
-    for i, v in enumerate(parsed):
-        if isinstance(v, dict):
-            result.append(v)
-        elif isinstance(v, str):
-            # Only keep if still truly unknown (not part of any structure)
-            if i in unknown:
-                continue  # drop stray
-            result.append(v)
+    waiting = False
+    funcbody = False
 
-    return clean(result)
+    for v in lst:
+        if isinstance(v, list):
+            # print(v)
+            node = parse(v)
+            # print(node)
 
-parsed = parse(last_step)
+            # print(node)
+
+            if waiting:
+                if result[-1]["type"] == "operator":
+                    result[-1]["right"] = node
+                    waiting = False
+                    # print("a")
+                elif result[-1]["type"] == "assignment" and result[-1]["value"] is None:
+                    result[-1]["value"] = node
+                    waiting = False
+                    # print("b")
+                elif result[-1]["type"] == "assignment" and result[-1]["value"]["type"] == "operator" and result[-1]["value"]["right"] is None:
+                    result[-1]["value"]["right"] = node
+                    waiting = False
+                    # print("b")
+                elif result[-1]["type"] == "funcdef":
+                #     if result[-1]["name"] is None:
+                #         result[-1]["name"] = node["name"] if node["type"] == "identifier" else None
+                #     elif node["name"] == "DO":
+                #         funcbody = True
+                    if funcbody:
+                        result[-1]["body"] = node
+                        funcbody = False
+                #     else:
+                #         result[-1]["params"].append(node)
+            else:
+                result.append(node)
+        elif v == "=":
+            left = result.pop() if result else None
+            result.append({
+                "type": "assignment",
+                "name": left["name"] if left else None,
+                "value": None
+            })
+            waiting = True
+        elif v in ["+", "-", "*", "/"]:
+            if result[-1]["type"] == "assignment":
+                # Handle chained assignment like a = b = c
+                result[-1]["value"] = {
+                    "type": "operator",
+                    "operator": v,
+                    "left": {
+                        "type": "identifier",
+                        "name": result[-1]["name"]
+                    },
+                    "right": None
+                }
+            else:
+                left = result.pop() if result else None
+                result.append({
+                    "type": "operator",
+                    "operator": v,
+                    "left": left,
+                    "right": None
+                })
+            waiting = True
+        # elif v.startswith('"') and v.endswith('"'):
+        #     result.append({
+        #         "type": "string",
+        #         "value": v[1:-1]
+        #     })
+        elif v == "DEF":
+            result.append({
+                "type": "funcdef",
+                "name": None,
+                "params": [],
+                "body": None
+            })
+            waiting = True
+        elif v == "\n":
+            continue
+
+        else:
+            node = {
+                "type": "identifier",
+                "name": v
+            }
+            # print(node)
+            # print("a")
+            # print(v)
+            # print(waiting)
+            if waiting:
+                # print("b")
+                # print(node)
+                if result[-1]["type"] == "assignment" and result[-1]["value"] is None:
+                    result[-1]["value"] = node
+                    waiting = False
+                    # print("b")
+                elif result[-1]["type"] == "assignment" and result[-1]["value"]["type"] == "operator" and result[-1]["value"]["right"] is None:
+                    result[-1]["value"]["right"] = node
+                    waiting = False
+                    # print("b")
+                elif result[-1]["type"] == "assignment":
+                    result[-1]["value"] = node
+                    print("b")
+                    waiting = False
+                elif result[-1]["type"] == "funcdef":
+                    if result[-1]["name"] is None:
+                        result[-1]["name"] = node["name"]
+                    elif node["name"] == "DO":
+                        funcbody = True
+                    elif node["name"] == "END":
+                        funcbody = False
+                    else:
+                        result[-1]["params"].append(node)
+                else:
+                    result.append(node)
+            else:
+                result.append(node)
+
+    return result[0] if len(result) == 1 else result
+
+parsed = parse(group(last_step))
 
 print(parsed)

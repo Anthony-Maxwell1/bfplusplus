@@ -1,2 +1,7 @@
+DEF testing ARG1 ARG2 DO
+    test = 2 + 3
+END
+
 hello = 1 + 2
-testing = 3 + hello - 1
+
+CALL testing "testing" hello
