@@ -69,7 +69,11 @@ def parse(code: list):
 
         elif v in ["+", "-", "*", "/"]:
             left = code[i - 1]
+            if i > 1 and code[i - 2] in ["+", "-", "*", "/"]:
+                left = parsed[-1]  # Use the last parsed node as left operand
             right = code[i + 1]
+            if i + 2 < len(code) and code[i + 2] in ["+", "-", "*", "/"]:
+                right = parse(code[i + 1:code.index("\n", i + 1)])  # Parse the right side for nested operations
 
             node = {
                 "type": "operation",
@@ -80,6 +84,8 @@ def parse(code: list):
 
             parsed.append(node)
             upto = i + 2  # skip right operand
+            if i + 2 < len(code) and code[i + 2] in ["+", "-", "*", "/"]:
+                upto = code.index("\n", i + 1)  # skip entire right side if it's an operation
 
             # These are no longer unknown
             unknown.discard(i - 1)
