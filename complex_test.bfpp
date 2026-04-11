@@ -1,0 +1,40 @@
+DEF fibonacci N DO
+    a = 0
+    b = 1
+    result = a + b
+END
+
+DEF calculate_area LENGTH WIDTH DO
+    area = LENGTH * WIDTH
+    doubled = area + area
+END
+
+DEF process_numbers X Y Z DO
+    step1 = X + Y
+    step2 = step1 - Z
+    step3 = step2 * 2
+    final = step3 / 1
+END
+
+x = 5
+y = 10
+z = 3
+
+simple_add = x + y
+complex_chain = x + y - z + 2
+multiply_result = x * y / 2
+
+CALL fibonacci 10
+CALL calculate_area 5 4
+CALL process_numbers x y z
+
+nested = complex_chain + multiply_result - simple_add + 1
+
+str_value = "hello"
+num_string = "42"
+
+a = 100
+b = a - 50
+c = b * 2
+d = c + 25
+final_result = d - a + 10

@@ -1,7 +1,6 @@
-DEF testing ARG1 ARG2 DO
-    test = 2 + 3
+DEF print DO
+    test = 1 + 2
+
 END
 
-hello = 1 + 2
-
-CALL testing "testing" hello
+call print test

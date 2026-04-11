@@ -15,3 +15,9 @@ BF++ does not support Order of operations. It will go left to right, so keep tha
 - "-" - Subtraction
 - "*" - Multiplication
 - "/" - Division
+
+## Functions
+
+DEF {name} {args seperated by spaces} DO
+{code}
+END
