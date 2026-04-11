@@ -1,0 +1,42 @@
+{
+  "type": "program",
+  "body": [
+    {
+      "type": "function",
+      "name": "generate",
+      "params": [],
+      "body": {
+        "type": "block",
+        "body": []
+      }
+    },
+    {
+      "type": "variable",
+      "kind": "let",
+      "identifier": {
+        "type": "identifier",
+        "name": "test"
+      },
+      "init": {
+        "type": "binary",
+        "operator": "+",
+        "left": {
+          "type": "integer",
+          "value": 1
+        },
+        "right": {
+          "type": "binary",
+          "operator": "+",
+          "left": {
+            "type": "identifier",
+            "name": "test"
+          },
+          "right": {
+            "type": "integer",
+            "value": 3
+          }
+        }
+      }
+    }
+  ]
+}
